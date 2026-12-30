@@ -75,6 +75,8 @@
   <button data-v="araba">🚗 Araba sür</button>
   <button data-v="yeni">Birlik Mahallesi</button>
   <button id="devBtn">🛠 Geliştirici</button>
+  <button class="yalniz" data-t="camiyeGit">🕌 Camiye git</button>
+  <button class="yalniz" data-t="okulaGit">🏫 Okula git</button>
   <button class="yalniz" data-t="cik">✕ Sürüşten çık</button>
   <button class="yalniz" data-t="kamera">Kamera (C)</button>
   <button class="yalniz" data-t="kurtar">Kurtar (R)</button>
@@ -1324,7 +1326,9 @@ function stepCar(dt){
   document.getElementById('gosterge').innerHTML=(road?road+'<br>':'')+`<b>${Math.round(Math.abs(state.v)*3.6)}</b> km/s · vites ${gear} · ${PHONE?shownFps+' kare':Math.round(state.rpm/100)*100+' dev'}`+
     (stuck>2?'<br>Sıkıştın mı? Geri git ya da R ile kurtar':PHONE?'':'<br>WASD / oklar · boşluk: el freni · C · R · L · ESC');
 }
-const acts={ yardim:()=>{ state.assist=!state.assist; document.querySelector('[data-t=yardim]').textContent='Sürüş yardımı: '+(state.assist?'açık':'kapalı'); }, gece:()=>{ state.dark=!state.dark; setMood(state.dark); }, kamera:()=>state.cam^=1, kurtar:()=>rescue(), cik:()=>{ drive(false); view('kus'); },
+// aracı cami ya da okulun önündeki yola koyar, burnu binaya/yola göre
+function goTo(p){ if(!p) return; rescue(p[0],p[1]); state.a=Math.atan2(p[0]-state.x,p[1]-state.z); rescue(p[0],p[1]); document.body.classList.remove('menu'); }
+const acts={ camiyeGit:()=>goTo(mosques[0]?.c), okulaGit:()=>{ const a=M.areas.find(a=>a.k==='school'); goTo(a&&centre(a.p.slice(0,-1))); }, yardim:()=>{ state.assist=!state.assist; document.querySelector('[data-t=yardim]').textContent='Sürüş yardımı: '+(state.assist?'açık':'kapalı'); }, gece:()=>{ state.dark=!state.dark; setMood(state.dark); }, kamera:()=>state.cam^=1, kurtar:()=>rescue(), cik:()=>{ drive(false); view('kus'); },
   far:()=>{ state.lights=!state.lights; head.visible=state.lights; beams.forEach(b=>b.visible=state.lights); headMat.emissiveIntensity=state.lights?9:.2; },
   durdur:()=>{ state.paused=!state.paused; document.body.classList.toggle('durdu',state.paused); } };
 const KEY={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d',Space:'fren'};
