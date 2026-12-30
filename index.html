@@ -29,7 +29,8 @@
   .yalniz{display:none} body.surus .yalniz{display:block}
   #direksiyon,#menuBtn,#cevir{display:none}
   @media (pointer:coarse){
-    #ui button{padding:9px 12px;font-size:13px}
+    #ui button{padding:9px 12px;font-size:13px;touch-action:manipulation}
+    #gosterge,#cevir{pointer-events:none}
     #sol{display:none!important}
     body.surus #direksiyon{display:block;position:fixed;left:0;bottom:0;width:48%;height:70%;touch-action:none}
     #halka{position:absolute;width:150px;height:60px;margin:-30px 0 0 -75px;border-radius:30px;border:2px solid #fff8;background:#0004;left:calc(max(14px,env(safe-area-inset-left)) + 85px);top:calc(100% - 85px);pointer-events:none}
@@ -104,14 +105,14 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 const V3 = THREE.Vector3;
 
 /* ---------- sahne, ışık, gökyüzü ---------- */
-const renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true, powerPreference:'high-performance'});
-const MAXRATIO=Math.min(devicePixelRatio, PHONE?2:1.75);
-renderer.setPixelRatio(MAXRATIO);
+const renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:!PHONE, powerPreference:'high-performance'});
+const MAXRATIO=Math.min(devicePixelRatio, 1.75);
+renderer.setPixelRatio(PHONE?Math.min(MAXRATIO,1.5):MAXRATIO);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.shadowMap.enabled = !PHONE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.8;
+renderer.toneMappingExposure = PHONE?1.0:0.8;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xf0ae80, 0.00028);
@@ -151,13 +152,15 @@ const sun = new THREE.DirectionalLight(0xff9a48, 4.0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
-const hemi = new THREE.HemisphereLight(0xffd9bc, 0x8d7462, 1.15);
+const hemi = new THREE.HemisphereLight(0xffd9bc, 0x8d7462, PHONE?3.1:1.15);
 scene.add(sun, sun.target, hemi);
 const disk = new THREE.Mesh(new THREE.SphereGeometry(190, 32, 16), new THREE.MeshBasicMaterial({color:new THREE.Color(3.2, 1.5, 0.45), fog:false}));
 disk.position.copy(sunDir).multiplyScalar(20000); scene.add(disk);
 
 /* ---------- geometri yardımcıları ---------- */
-const std = o => new THREE.MeshStandardMaterial(Object.assign({roughness:0.9}, o));
+// telefonda basit ışık modeli: piksel başına maliyet çok daha düşük
+const std = o => { if(!PHONE) return new THREE.MeshStandardMaterial(Object.assign({roughness:0.9}, o));
+  const {roughness, metalness, normalMap, normalScale, envMapIntensity, ...rest}=o; return new THREE.MeshLambertMaterial(rest); };
 function mesh(geo, mat, cast=false, receive=true){
   const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; scene.add(m); return m;
 }
@@ -303,6 +306,8 @@ function ground(isRoad){
         }
         #include <opaque_fragment>`);
   };
+  if(PHONE) m.onBeforeCompile = sh => { worldPos(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    diffuseColor.rgb *= .84 + .32*vn(vW.xz*.6);`); };
   m.customProgramCacheKey = () => 'zemin'+isRoad;
   return m;
 }
@@ -310,6 +315,7 @@ const groundMesh = mesh(flat.geo(), ground(false));
 const roadMesh = mesh(asphalt.geo(), ground(true));
 // sıva lekesi ve dip kiri
 function grime(m){
+  if(PHONE) return m;
   m.onBeforeCompile = sh => { worldPos(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     vec2 q = vec2(vW.x+vW.z, vW.y);
     diffuseColor.rgb *= .84 + .24*fbm(q*.7) + .1*(vn(q*9.)-.5);
@@ -1019,6 +1025,11 @@ addEventListener('orientationchange',()=>{   // yakınlaşmayı sıfırla
 });
 for(const t of ['gesturestart','gesturechange','dblclick']) document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+// iPhone iki başparmağı "yakınlaştır" sanıyor; düğme dışındaki dokunuşlar baştan iptal edilir
+for(const t of ['touchstart','touchend']) document.addEventListener(t,e=>{ if(!e.target.closest('#ui,#telif') && e.cancelable) e.preventDefault(); },{passive:false});
+function unzoom(){ if((window.visualViewport?.scale||1)<=1.02) return;
+  const c=viewportMeta.content.replace(/,minimum-scale=1/g,''); viewportMeta.content=c+',minimum-scale=1'; setTimeout(()=>viewportMeta.content=c,200); scrollTo(0,0); }
+window.visualViewport?.addEventListener('resize',unzoom);
 
 /* ================= sürüş ================= */
 const day={bg:scene.background, fogColor:scene.fog.color.getHex(), fog:scene.fog.density, env:scene.environmentIntensity};
@@ -1035,7 +1046,7 @@ function setMood(dark){   // false: açık gündüz · true: yağmurlu gece
   scene.fog.color.setHex(dark?0x14243f:day.fogColor); scene.fog.density=dark?0.012:day.fog;
   scene.environmentIntensity=dark?0.09:day.env;
   sun.intensity=dark?0.25:4.0; sun.color.setHex(dark?0x7f9fe0:0xff9a48); sun.castShadow=!dark;
-  hemi.intensity=dark?0.35:1.15; hemi.color.setHex(dark?0x4c6ea8:0xffd9bc); hemi.groundColor.setHex(dark?0x101418:0x8d7462);
+  hemi.intensity=dark?0.35:PHONE?3.1:1.15; hemi.color.setHex(dark?0x4c6ea8:0xffd9bc); hemi.groundColor.setHex(dark?0x101418:0x8d7462);
   street.forEach(l=>l.intensity=dark?45:0);
   TYPES.isikli[1].emissiveIntensity=dark?1.5:.18; TYPES.vitrin[1].emissiveIntensity=dark?1.15:.3; TYPES.fener[1].emissiveIntensity=dark?4:.05;
   TYPES.isikHavuzu[1].visible=dark; signMesh.material.emissiveIntensity=dark?.75:.15;
@@ -1193,10 +1204,10 @@ function physicsStep(){
   if(flipped>1.5){ flipped=0; rescue(); }
   stuck = (c.fwd||c.back) && Math.abs(speed)<.4 && !c.hand ? stuck+STEP : 0;
 }
-let acc=0;
+let acc=0, hudTick=7;
 function stepCar(dt){
   if(!state.paused){
-    acc=Math.min(acc+dt, STEP*8);
+    acc=Math.min(acc+dt, STEP*(PHONE?4:8));
     while(acc>=STEP){ prev.p.copy(cur.p); prev.q.copy(cur.q); physicsStep(); readBody(cur); acc-=STEP; }
   }
   const t=state.paused?1:acc/STEP;                        // ara değerleme
@@ -1212,6 +1223,7 @@ function stepCar(dt){
   });
   blurMat.opacity=THREE.MathUtils.clamp((Math.abs(state.v)-4)/10,0,.8);
   const gear=state.reverse?'R':state.gear;
+  if(PHONE && (hudTick=(hudTick+1)%8)) return;
   const road=nearestRoad(state.x,state.z).g?.n;
   document.getElementById('gosterge').innerHTML=(road?road+'<br>':'')+`<b>${Math.round(Math.abs(state.v)*3.6)}</b> km/s · vites ${gear} · ${Math.round(state.rpm/100)*100} dev`+
     (stuck>2?'<br>Sıkıştın mı? Geri git ya da R ile kurtar':PHONE?'':'<br>WASD / oklar · boşluk: el freni · C · R · L · ESC');
@@ -1245,7 +1257,7 @@ function drive(on){
   state.on=on; document.body.classList.toggle('surus',on); state.paused=false; document.body.classList.remove('durdu');
   car.visible=night.visible=on; controls.enabled=!on; release();
   setMood(on&&state.dark);
-  camera.far=on?(PHONE?380:700):40000; camera.fov=50;
+  camera.far=on?(PHONE?(state.dark?380:900):700):40000; camera.near=on&&PHONE?1:.5; camera.fov=50;
   if(on){
     rescue(yeni[0], yeni[1]); acc=0;
     camPos.set(0,0,0);
@@ -1272,7 +1284,7 @@ const prevVP=new THREE.Matrix4(), curVP=new THREE.Matrix4(); let prevOk=false;
 function renderNight(dt){
   stepCar(dt); chaseCamera(dt); if(!state.paused) walkPeds(dt);
   if(!state.dark){   // gündüz: düz, net görüntü
-    for(const m of chunks) m.visible = m.boundingSphere.center.distanceTo(camera.position) < (m.userData.fine?(PHONE?140:500):(PHONE?450:1400));
+    for(const m of chunks) m.visible = m.boundingSphere.center.distanceTo(camera.position) < (m.userData.fine?(PHONE?90:500):(PHONE?260:1400));
     followSun(car.position, 90); draw(); return;
   }
   const near=lamps.map(p=>[p,(p[0]-state.x)**2+(p[1]-state.z)**2]).sort((a,b)=>a[1]-b[1]);
@@ -1302,7 +1314,7 @@ function renderNight(dt){
 }
 
 /* ---------- yayalar: kaldırımda yürür, arabaya yakın tutulur ---------- */
-const PEDS=PHONE?16:44;
+const PEDS=PHONE?10:44;
 const pedPart=(geo,mat)=>{ const m=new THREE.InstancedMesh(geo,mat,PEDS*(mat.userData.n||1)); m.frustumCulled=false; m.castShadow=true; scene.add(m); return m; };
 const legMat=std({color:0x2c3140}); legMat.userData.n=2;
 const torso=pedPart(new THREE.CapsuleGeometry(.21,.42,3,10).scale(1,1,.7), std({color:0xffffff})),
@@ -1353,7 +1365,7 @@ let frames=0, since=performance.now();
 function autoRes(){
   frames++; const now=performance.now(); if(now-since<2500) return;
   const fps=frames*1000/(now-since); frames=0; since=now;
-  const r=renderer.getPixelRatio(), next=fps<27?Math.max(Math.min(1.5,MAXRATIO),r-.25):fps>52?Math.min(MAXRATIO,r+.25):r;
+  const r=renderer.getPixelRatio(), next=fps<45?Math.max(Math.min(1,MAXRATIO),r-.25):fps>52?Math.min(MAXRATIO,r+.25):r;
   if(PHONE && next!==r && !document.hidden){ renderer.setPixelRatio(next); composer.setPixelRatio(next); film.setPixelRatio(next); sizeW=0; }
 }
 setMood(false); drive(true);
