@@ -1608,8 +1608,6 @@ for(const s of carSegs){ const a=gNode(s.a), b=gNode(s.b), l=Math.hypot(a.p[0]-b
   while(open.size){ let u=null; for(const n of open) if(!u||n.d<u.d) u=n; open.delete(u);
     for(const [v,l] of u.e) if(u.d+l<v.d){ v.d=u.d+l; v.next=u; open.add(v); } }
 }
-const navLine=new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({color:0x00b7ff, fog:false, toneMapped:false, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-4}));
-navLine.frustumCulled=false; navLine.visible=false; scene.add(navLine);
 const navBox=document.getElementById('nav');
 function routeFrom(x,z){
   const g=nearestRoad(x,z).g; if(!g) return null;
@@ -1619,11 +1617,11 @@ function routeFrom(x,z){
   const path=[[x,z]]; for(let n=best;n;n=n.next) path.push(n.p); return path;
 }
 function updateNav(){
-  navLine.visible=state.on&&nav.on; navBox.style.display=navLine.visible?'block':'none';
-  if(!navLine.visible || (nav.t=(nav.t+1)%10)) return;
+  const on=state.on&&nav.on; navBox.style.display=on?'block':'none';
+  if(!on || (nav.t=(nav.t+1)%10)) return;
   const path=routeFrom(state.x,state.z)||nav.path; if(path.length<2) return; nav.path=path;
   let total=0; for(let i=1;i<path.length;i++) total+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
-  if(total<30){ navBox.innerHTML='🏁 <b>Altındağ merkeze geldin</b>'; navLine.visible=false; return; }
+  if(total<30){ navBox.innerHTML='🏁 <b>Altındağ merkeze geldin</b>'; return; }
   // ilk belirgin dönüş
   let turn=null, gone=0;
   for(let i=1;i+1<path.length && !turn;i++){
@@ -1637,10 +1635,7 @@ function updateNav(){
   const h=Math.atan2(path[1][0]-path[0][0],path[1][1]-path[0][1]), wrong=Math.cos(h-state.a)<-.3 && Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])>4;
   const near=turn&&turn.m<250;
   navBox.innerHTML=(wrong?'⟲ <b>Geri dön</b>':near?`${turn.left?'⬅':'➡'} <b>${Math.round(turn.m/10)*10} m sonra ${turn.left?'sola':'sağa'}</b>`:'⬆ <b>Düz devam et</b>')+`<br>Altındağ merkez · ${total>=950?(total/1000).toFixed(1)+' km':Math.round(total/10)*10+' m'}`;
-  const soup=new Soup(), col=null, Y=.3;
-  for(let i=1,sum=0;i<path.length&&sum<220;i++){ const a=path[i-1], b=path[i], l=Math.hypot(b[0]-a[0],b[1]-a[1]); if(!l) continue; sum+=l;
-    const ux=(b[0]-a[0])/l, uz=(b[1]-a[1])/l, nx=-uz*.8, nz=ux*.8; soup.quad([a[0]-nx,Y,a[1]-nz],[a[0]+nx,Y,a[1]+nz],[b[0]+nx,Y,b[1]+nz],[b[0]-nx,Y,b[1]-nz],col); }
-  navLine.geometry.dispose(); navLine.geometry=soup.geo();
+
 }
 // Birlik'te, rota yönüne bakarak başla
 function startNav(){ const p=routeFrom(state.x,state.z); if(p){ state.a=Math.atan2(p[2][0]-p[1][0],p[2][1]-p[1][1]); rescue(); } }
