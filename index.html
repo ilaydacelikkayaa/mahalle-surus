@@ -2,6 +2,9 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Mahallem 3B</title>
 <style>
@@ -24,7 +27,29 @@
   body.surus #gosterge{display:block} body.surus .pedal{display:flex} body.durdu #duraklat{display:grid}
   body.surus button[data-v="kus"],body.surus button[data-v="sokak"],body.surus button[data-v="cami"],body.surus button[data-v="araba"]{display:none}
   .yalniz{display:none} body.surus .yalniz{display:block}
-  @media (pointer:coarse){ #ui button{padding:7px 9px;font-size:12px} }
+  #direksiyon,#menuBtn,#cevir{display:none}
+  @media (pointer:coarse){
+    #ui button{padding:9px 12px;font-size:13px}
+    #sol{display:none!important}
+    body.surus #direksiyon{display:block;position:fixed;left:0;bottom:0;width:48%;height:70%;touch-action:none}
+    #halka{position:absolute;width:150px;height:60px;margin:-30px 0 0 -75px;border-radius:30px;border:2px solid #fff8;background:#0004;left:calc(max(14px,env(safe-area-inset-left)) + 85px);top:calc(100% - 85px);pointer-events:none}
+    #top{position:absolute;width:52px;height:52px;left:47px;top:2px;border-radius:50%;background:#fffd}
+    body.surus .pedal{bottom:max(18px,env(safe-area-inset-bottom));gap:12px}
+    .pedal button{border-radius:22px}
+    .pedal button[data-k="w"]{width:96px;height:132px;background:#1f7a3ccc;font-size:30px}
+    .pedal button[data-k="s"]{width:84px;height:100px;background:#8a2a22cc;font-size:26px}
+    .pedal button.kucuk{width:58px;height:58px;border-radius:50%}
+    body.surus #menuBtn{display:block}
+    body.surus:not(.menu) #ui button:not(#menuBtn):not([data-t="kurtar"]){display:none}
+    body.surus #gosterge{top:max(10px,env(safe-area-inset-top));bottom:auto;left:auto;right:max(12px,env(safe-area-inset-right));transform:none}
+    #telif{bottom:auto;top:max(68px,calc(env(safe-area-inset-top) + 58px));font-size:10px}
+  }
+  @media (pointer:coarse) and (orientation:portrait){
+    body.surus #cevir{display:block;position:fixed;left:50%;top:38%;transform:translateX(-50%);background:#000b;color:#fff;padding:10px 16px;border-radius:10px;white-space:nowrap;pointer-events:none;animation:sol 1s 5s forwards}
+    body.surus .pedal button[data-k="w"]{width:78px;height:110px}
+    body.surus .pedal button[data-k="s"]{width:68px;height:86px}
+  }
+  @keyframes sol{to{opacity:0;visibility:hidden}}
   @media (max-width:900px) and (orientation:portrait){ #gosterge{top:max(104px,calc(env(safe-area-inset-top) + 100px));bottom:auto} }
   #yukleniyor{position:fixed;inset:0;display:grid;place-items:center;color:#fff}
 </style>
@@ -37,6 +62,7 @@
 <body>
 <div id="yukleniyor">Mahalle kuruluyor…</div>
 <div id="ui">
+  <button id="menuBtn">☰</button>
   <button data-v="kus">Kuş bakışı</button>
   <button data-v="sokak">Sokak</button>
   <button data-v="cami">Cami</button>
@@ -47,8 +73,11 @@
   <button class="yalniz" data-t="kurtar">Kurtar (R)</button>
   <button class="yalniz" data-t="far">Far (L)</button>
   <button class="yalniz" data-t="gece">Gece / yağmur (N)</button>
+  <button class="yalniz" data-t="yardim">Sürüş yardımı: açık</button>
 </div>
 <div id="gosterge"></div>
+<div id="direksiyon"><div id="halka"><div id="top"></div></div></div>
+<div id="cevir">📱 Telefonu yan çevir</div>
 <div id="sol" class="pedal"><button data-k="a">◀</button><button data-k="d">▶</button></div>
 <div id="sag" class="pedal"><button class="kucuk" data-k="fren">El freni</button><button data-k="s">▼</button><button data-k="w">▲</button></div>
 <div id="duraklat">Duraklatıldı · ESC</div>
@@ -75,8 +104,9 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 const V3 = THREE.Vector3;
 
 /* ---------- sahne, ışık, gökyüzü ---------- */
-const renderer = new THREE.WebGLRenderer({antialias:!PHONE, logarithmicDepthBuffer:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE?1.1:1.75));
+const renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true, powerPreference:'high-performance'});
+const MAXRATIO=Math.min(devicePixelRatio, PHONE?2:1.75);
+renderer.setPixelRatio(MAXRATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !PHONE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1056,7 +1086,7 @@ WHEELS.forEach(([x,z],i)=>{
 world.step();   // sorgu yapısını hazırlar
 
 /* ---------- sürüş ---------- */
-const state={x:0,z:0,a:0,v:0,cam:1,dark:false,on:false,paused:false,lights:true,gear:1,rpm:900}, keys={};
+const state={x:0,z:0,a:0,v:0,cam:1,dark:false,assist:PHONE,on:false,paused:false,lights:true,gear:1,rpm:900}, keys={};
 const input={gas:0,brake:0,steer:0};
 const carShape=new RAPIER.Cuboid(1.05,.3,2.35);
 const free3=(x,z,a)=>!world.intersectionWithShape({x,y:REST,z},yawQ(a),carShape,undefined,G(4,2),undefined,body);
@@ -1092,7 +1122,7 @@ function command(){
   const pad=[...(navigator.getGamepads?.()||[])].find(Boolean);
   const axis=pad&&Math.abs(pad.axes[0])>.12?-pad.axes[0]:0;
   return { fwd:Math.max(keys.w?1:0, pad?pad.buttons[7].value:0), back:Math.max(keys.s?1:0, pad?pad.buttons[6].value:0),
-    steer:axis||((keys.a?1:0)-(keys.d?1:0)), hand:!!(keys.fren||pad?.buttons[0].pressed) };
+    steer:touch?touch.v:axis||((keys.a?1:0)-(keys.d?1:0)), hand:!!(keys.fren||pad?.buttons[0].pressed) };
 }
 function physicsStep(){
   const c=command(), v=vehicle.currentVehicleSpeed(), lv=body.linvel(), q=body.rotation();
@@ -1102,7 +1132,16 @@ function physicsStep(){
   if(c.fwd && speed<-1){ brake=c.fwd; gas=0; }
   if(c.hand) gas*=.5;
   input.gas=approach(input.gas,gas,3,8); input.brake=approach(input.brake,brake,5,10);
-  const target=c.steer*.6/(1+Math.abs(speed)*.085);                         // hıza duyarlı direksiyon
+  let target=c.steer*.6/(1+Math.abs(speed)*.085);                           // hıza duyarlı direksiyon
+  if(state.assist && speed>1){   // parmak direksiyonu zorlamıyorsa arabayı sağ şeritte tut
+    const t0=body.translation(), n=nearestRoad(t0.x,t0.z), weight=Math.max(0,1-Math.abs(c.steer)*2.2);
+    if(n.g && weight>0){
+      const heading=Math.atan2(fx,fz); let h=Math.atan2(n.g.b[0]-n.g.a[0], n.g.b[1]-n.g.a[1]); if(Math.cos(h-heading)<0) h+=Math.PI;
+      const off=n.g.w/4, gx=n.px+Math.sin(h)*7-Math.cos(h)*off, gz=n.pz+Math.cos(h)*7+Math.sin(h)*off;
+      let e=Math.atan2(gx-t0.x,gz-t0.z)-heading; e=Math.atan2(Math.sin(e),Math.cos(e));
+      if(Math.abs(e)<.8) target+=THREE.MathUtils.clamp(e*.7,-.28,.28)*weight;
+    }
+  }
   input.steer=approach(input.steer,target, Math.abs(target)>Math.abs(input.steer)?1.6:2.8, Math.abs(target)<Math.abs(input.steer)?2.8:1.6);
   // otomatik vites
   const wheelRpm=Math.abs(speed)/(2*Math.PI*.34)*60; shiftWait-=STEP;
@@ -1114,7 +1153,7 @@ function physicsStep(){
   }
   state.reverse=dir<0 && (speed<-.2 || gas>0);
   let force=input.gas*torque(state.rpm)*ratio*FINAL/.34*.85*dir;
-  if((dir>0&&speed>45)||(dir<0&&speed<-7)) force=0;
+  if((dir>0&&speed>(PHONE?14:45))||(dir<0&&speed<-7)) force=0;   // telefonda en çok ~50 km/s
   const wet=wetU.uWet.value, grip=wet?1.25:1.9;
   const stopping=input.brake>.01 || c.hand, idle=!input.gas && !stopping;
   for(let i=0;i<4;i++){
@@ -1163,7 +1202,7 @@ function stepCar(dt){
   document.getElementById('gosterge').innerHTML=(road?road+'<br>':'')+`<b>${Math.round(Math.abs(state.v)*3.6)}</b> km/s · vites ${gear} · ${Math.round(state.rpm/100)*100} dev`+
     (stuck>2?'<br>Sıkıştın mı? Geri git ya da R ile kurtar':PHONE?'':'<br>WASD / oklar · boşluk: el freni · C · R · L · ESC');
 }
-const acts={ gece:()=>{ state.dark=!state.dark; setMood(state.dark); }, kamera:()=>state.cam^=1, kurtar:()=>rescue(), cik:()=>{ drive(false); view('kus'); },
+const acts={ yardim:()=>{ state.assist=!state.assist; document.querySelector('[data-t=yardim]').textContent='Sürüş yardımı: '+(state.assist?'açık':'kapalı'); }, gece:()=>{ state.dark=!state.dark; setMood(state.dark); }, kamera:()=>state.cam^=1, kurtar:()=>rescue(), cik:()=>{ drive(false); view('kus'); },
   far:()=>{ state.lights=!state.lights; head.visible=state.lights; beams.forEach(b=>b.visible=state.lights); headMat.emissiveIntensity=state.lights?9:.2; },
   durdur:()=>{ state.paused=!state.paused; document.body.classList.toggle('durdu',state.paused); } };
 const KEY={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d',Space:'fren'};
@@ -1177,6 +1216,14 @@ for(const b of document.querySelectorAll('.pedal button')){
   b.onpointerdown=e=>{ e.preventDefault(); b.setPointerCapture(e.pointerId); keys[b.dataset.k]=true; };
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[b.dataset.k]=false;
 }
+const wheelArea=document.getElementById('direksiyon'), ring=document.getElementById('halka'), knob=document.getElementById('top');
+let touch=null;   // sola/sağa sürükleme: -1..1
+wheelArea.onpointerdown=e=>{ e.preventDefault(); try{ wheelArea.setPointerCapture(e.pointerId); }catch{} touch={id:e.pointerId, x:e.clientX, v:0};
+  const r=wheelArea.getBoundingClientRect(); ring.style.left=(e.clientX-r.left)+'px'; ring.style.top=(e.clientY-r.top)+'px'; };
+wheelArea.onpointermove=e=>{ if(!touch||e.pointerId!==touch.id) return;
+  const d=THREE.MathUtils.clamp((touch.x-e.clientX)/65,-1,1); touch.v=Math.sign(d)*Math.pow(Math.abs(d),1.35); knob.style.transform=`translateX(${-d*47}px)`; };
+wheelArea.onpointerup=wheelArea.onpointercancel=wheelArea.onlostpointercapture=()=>{ touch=null; knob.style.transform=''; ring.style.left=ring.style.top=''; };
+document.getElementById('menuBtn').onclick=()=>document.body.classList.toggle('menu');
 document.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>{ b.blur(); acts[b.dataset.t](); });
 let padHeld={};
 function drive(on){
@@ -1212,7 +1259,7 @@ function renderNight(dt){
   stepCar(dt); chaseCamera(dt); if(!state.paused) walkPeds(dt);
   if(!state.dark){   // gündüz: düz, net görüntü
     for(const m of chunks) m.visible = m.boundingSphere.center.distanceTo(camera.position) < (m.userData.fine?(PHONE?140:500):(PHONE?450:1400));
-    followSun(car.position, 90); composer.render(); return;
+    followSun(car.position, 90); draw(); return;
   }
   const near=lamps.map(p=>[p,(p[0]-state.x)**2+(p[1]-state.z)**2]).sort((a,b)=>a[1]-b[1]);
   street.forEach((l,i)=>{ const p=near[i]&&near[i][0]; if(p){ l.position.x=p[0]; l.position.z=p[1]; } });
@@ -1285,10 +1332,20 @@ function walkPeds(dt){
   for(const m of [torso,heads,hair,legs]) m.instanceMatrix.needsUpdate=true;
 }
 const clock=new THREE.Clock();
+// telefonda ara katman yok: doğrudan çizim hem keskin hem hafif
+function draw(){ if(PHONE) renderer.render(scene,camera); else composer.render(); }
+// kare hızı düşerse çözünürlüğü kıs, toparlanınca geri aç
+let frames=0, since=performance.now();
+function autoRes(){
+  frames++; const now=performance.now(); if(now-since<2500) return;
+  const fps=frames*1000/(now-since); frames=0; since=now;
+  const r=renderer.getPixelRatio(), next=fps<27?Math.max(Math.min(1.5,MAXRATIO),r-.25):fps>52?Math.min(MAXRATIO,r+.25):r;
+  if(PHONE && next!==r && !document.hidden){ renderer.setPixelRatio(next); composer.setPixelRatio(next); film.setPixelRatio(next); filmSize(); }
+}
 setMood(false); drive(true);
 renderer.setAnimationLoop(t=>{
   const dt=Math.min(.05, clock.getDelta()||.016);
-  wetU.uTime.value=(t*.001)%1000;
+  wetU.uTime.value=(t*.001)%1000; autoRes();
   if(state.on){ renderNight(dt); return; }
   prevOk=false;
   for(const m of chunks) m.visible=true;
@@ -1296,7 +1353,7 @@ renderer.setAnimationLoop(t=>{
   waves.offset.set(t*0.000004, t*0.000002);
   followSun(controls.target, THREE.MathUtils.clamp(camera.position.distanceTo(controls.target)*1.1, 90, 900));
   for(const m of detail) m.visible = m.boundingSphere.center.distanceTo(camera.position) < 520;
-  composer.render();
+  draw();
 });
 // denetim: asfaltın üstünde kalan eşya sayısı (0 olmalı)
 const onRoad={}; const tm=new THREE.Matrix4();
