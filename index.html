@@ -28,6 +28,10 @@
   body.surus button[data-v="kus"],body.surus button[data-v="sokak"],body.surus button[data-v="cami"],body.surus button[data-v="araba"]{display:none}
   .yalniz{display:none} body.surus .yalniz{display:block}
   #direksiyon,#menuBtn,#cevir{display:none}
+  #nav{display:none;position:fixed;left:50%;transform:translateX(-50%);top:max(56px,env(safe-area-inset-top));color:#fff;background:#0a5c86e6;padding:6px 12px;border-radius:10px;text-align:center;white-space:nowrap;pointer-events:none}
+  #nav b{font-size:16px}
+  @media (pointer:coarse) and (orientation:landscape){ #nav{top:max(10px,env(safe-area-inset-top))} }
+  @media (pointer:coarse) and (orientation:portrait){ #nav{top:max(150px,calc(env(safe-area-inset-top) + 146px))} }
   #gelistir{display:none;position:fixed;right:10px;top:56px;bottom:40px;width:320px;overflow:auto;background:#000d;color:#fff;border-radius:10px;padding:10px 12px;touch-action:auto}
   #gelistir label{display:flex;justify-content:space-between;align-items:center;margin:5px 0;gap:8px}
   #gelistir button{width:100%;margin-top:6px;background:#2c5c52} #gelistir input[type=number]{width:60px}
@@ -73,10 +77,12 @@
   <button data-v="sokak">Sokak</button>
   <button data-v="cami">Cami</button>
   <button data-v="araba">🚗 Araba sür</button>
+  <button data-v="altindag">Altındağ</button>
   <button data-v="yeni">Birlik Mahallesi</button>
   <button id="devBtn">🛠 Geliştirici</button>
   <button class="yalniz" data-t="camiyeGit">🕌 Camiye git</button>
   <button class="yalniz" data-t="okulaGit">🏫 Okula git</button>
+  <button class="yalniz" data-t="yol">Navigasyon: açık</button>
   <button class="yalniz" data-t="cik">✕ Sürüşten çık</button>
   <button class="yalniz" data-t="kamera">Kamera (C)</button>
   <button class="yalniz" data-t="kurtar">Kurtar (R)</button>
@@ -85,6 +91,7 @@
   <button class="yalniz" data-t="yardim">Sürüş yardımı: açık</button>
 </div>
 <div id="gosterge"></div>
+<div id="nav"></div>
 <div id="gelistir"></div>
 <div id="direksiyon"><div id="halka"><div id="top"></div></div></div>
 <div id="cevir">📱 Telefonu yan çevir</div>
@@ -886,6 +893,7 @@ for(const [x,z,name] of M.stops) if(name) signPlate(name+' Durağı','#0f6b4f', 
 const yeni = M.extra[0] ? [(M.extra[0][0]+M.extra[0][2])/2, (M.extra[0][1]+M.extra[0][3])/2] : [0,0];
 function view(v){
   if(v==='yeni'){ controls.target.set(yeni[0],5,yeni[1]); camera.position.set(yeni[0]+150,150,yeni[1]+190); }
+  if(v==='altindag'){ controls.target.set(0,5,0); camera.position.set(180,190,240); }
   if(v==='kus'){ controls.target.set(0,0,30); camera.position.set(330,330,470); }
   if(v==='bati'){ const h=new V3(sunDir.x,0,sunDir.z).normalize(); controls.target.set(-150,40,0); camera.position.copy(controls.target).addScaledVector(h,-950); camera.position.y=270; }
   if(v==='cami'){ const m=mosques[0]; if(m){ controls.target.set(m.c[0],10,m.c[1]); camera.position.set(m.c[0]+32,62,m.c[1]+38); } }
@@ -907,7 +915,7 @@ function bestStreet(){   // iki yanı binalı, batıya bakan uzun bir sokak par�
     return [a,b];
 }
 document.querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>{ b.blur(); const v=b.dataset.v;
-  if(v==='araba') drive(true); else if(v==='yeni' && state.on) rescue(yeni[0],yeni[1]); else { drive(false); view(v); } });
+  if(v==='araba') drive(true); else if((v==='yeni'||v==='altindag') && state.on){ const t=v==='yeni'?yeni:[0,0]; rescue(t[0],t[1]); document.body.classList.remove('menu'); } else { drive(false); view(v); } });
 view('kus');
 
 const composer=new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:PHONE?0:4}));
@@ -1328,7 +1336,7 @@ function stepCar(dt){
 }
 // aracı cami ya da okulun önündeki yola koyar, burnu binaya/yola göre
 function goTo(p){ if(!p) return; rescue(p[0],p[1]); state.a=Math.atan2(p[0]-state.x,p[1]-state.z); rescue(p[0],p[1]); document.body.classList.remove('menu'); }
-const acts={ camiyeGit:()=>goTo(mosques[0]?.c), okulaGit:()=>{ const a=M.areas.find(a=>a.k==='school'); goTo(a&&centre(a.p.slice(0,-1))); }, yardim:()=>{ state.assist=!state.assist; document.querySelector('[data-t=yardim]').textContent='Sürüş yardımı: '+(state.assist?'açık':'kapalı'); }, gece:()=>{ state.dark=!state.dark; setMood(state.dark); }, kamera:()=>state.cam^=1, kurtar:()=>rescue(), cik:()=>{ drive(false); view('kus'); },
+const acts={ yol:()=>{ nav.on=!nav.on; document.querySelector('[data-t=yol]').textContent='Navigasyon: '+(nav.on?'açık':'kapalı'); }, camiyeGit:()=>goTo(mosques[0]?.c), okulaGit:()=>{ const a=M.areas.find(a=>a.k==='school'); goTo(a&&centre(a.p.slice(0,-1))); }, yardim:()=>{ state.assist=!state.assist; document.querySelector('[data-t=yardim]').textContent='Sürüş yardımı: '+(state.assist?'açık':'kapalı'); }, gece:()=>{ state.dark=!state.dark; setMood(state.dark); }, kamera:()=>state.cam^=1, kurtar:()=>rescue(), cik:()=>{ drive(false); view('kus'); },
   far:()=>{ state.lights=!state.lights; head.visible=state.lights; beams.forEach(b=>b.visible=state.lights); headMat.emissiveIntensity=state.lights?9:.2; },
   durdur:()=>{ state.paused=!state.paused; document.body.classList.toggle('durdu',state.paused); } };
 const KEY={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d',Space:'fren'};
@@ -1465,7 +1473,7 @@ let frames=0, since=performance.now(), shownFps=0;
 function countFps(){ frames++; const now=performance.now(); if(now-since>=1000){ shownFps=Math.round(frames*1000/(now-since)); frames=0; since=now; } }
 renderer.setAnimationLoop(t=>{
   const dt=Math.min(.05, clock.getDelta()||.016);
-  wetU.uTime.value=(t*.001)%1000; countFps(); fit();
+  wetU.uTime.value=(t*.001)%1000; countFps(); fit(); updateNav();
   if(state.on){ renderNight(dt); return; }
   prevOk=false;
   for(const m of chunks) m.visible=true;
@@ -1586,9 +1594,59 @@ document.getElementById('devBtn').onclick=e=>{ e.target.blur(); devOpen(!DEV.on)
     if(b) setTimeout(()=>{ devOpen(true); select(b); controls.target.set(b.c[0],4,b.c[1]); const r=nearestRoad(b.c[0],b.c[1]), dx=(r.px??b.c[0])-b.c[0], dz=(r.pz??b.c[1]+1)-b.c[1], l=Math.hypot(dx,dz)||1;
       camera.position.set(b.c[0]+dx/l*30, 18, b.c[1]+dz/l*30); controls.update(); },0); } }
 
-setMood(false); if(location.search.includes('gelistir')) devOpen(true); else drive(true);
 if(PHONE){ for(const m of chunks) m.visible=true; renderer.compile(scene,camera); }   // ilk görüşte takılmasın
-window.SAHNE={DEV,select,pick3d,straighten,fences,gardens,peds,walkPeds,signs:SIGNED,setMood,stream,head,night,car,lens,film,wetU,headMat,state,keys,input,drive,rescue,body,world,vehicle,physicsStep,readBody,cur,prev,carSegs,free3,counts:{pulledBack,skipped},camera,controls,view,placed,onRoad,renderer,buildings:M.buildings.length,mosques:mosques.length};
+/* ---------- navigasyon: Altındağ merkeze yol tarifi ---------- */
+const HEDEF=[33,63];                       // haritadaki "Altındağ" noktası
+const nav={on:true, t:0, key:'', path:[]};
+const navKey=p=>Math.round(p[0])+','+Math.round(p[1]);
+const navG=new Map();
+const gNode=p=>{ const k=navKey(p); let n=navG.get(k); if(!n){ n={k,p,e:[],d:Infinity,next:null}; navG.set(k,n); } return n; };
+for(const s of carSegs){ const a=gNode(s.a), b=gNode(s.b), l=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]); a.e.push([b,l]); b.e.push([a,l]); }
+{ // hedeften geriye doğru bir kez hesaplanır: her noktadan sonraki adım hazır
+  let end=null; for(const n of navG.values()) if(!end||Math.hypot(n.p[0]-HEDEF[0],n.p[1]-HEDEF[1])<Math.hypot(end.p[0]-HEDEF[0],end.p[1]-HEDEF[1])) end=n;
+  end.d=0; const open=new Set([end]);
+  while(open.size){ let u=null; for(const n of open) if(!u||n.d<u.d) u=n; open.delete(u);
+    for(const [v,l] of u.e) if(u.d+l<v.d){ v.d=u.d+l; v.next=u; open.add(v); } }
+}
+const navLine=new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({color:0x2bc4ff, transparent:true, opacity:.75, depthWrite:false, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-4}));
+navLine.frustumCulled=false; navLine.visible=false; scene.add(navLine);
+const navBox=document.getElementById('nav');
+function routeFrom(x,z){
+  const g=nearestRoad(x,z).g; if(!g) return null;
+  let best=null, bs=Infinity;
+  for(const q of [g.a,g.b]){ const n=navG.get(navKey(q)); if(!n) continue; const c=Math.hypot(x-q[0],z-q[1])+n.d; if(c<bs){ bs=c; best=n; } }
+  if(!best||bs===Infinity) return null;
+  const path=[[x,z]]; for(let n=best;n;n=n.next) path.push(n.p); return path;
+}
+function updateNav(){
+  navLine.visible=state.on&&nav.on; navBox.style.display=navLine.visible?'block':'none';
+  if(!navLine.visible || (nav.t=(nav.t+1)%10)) return;
+  const path=routeFrom(state.x,state.z)||nav.path; if(path.length<2) return; nav.path=path;
+  let total=0; for(let i=1;i<path.length;i++) total+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
+  if(total<30){ navBox.innerHTML='🏁 <b>Altındağ merkeze geldin</b>'; navLine.visible=false; return; }
+  // ilk belirgin dönüş
+  let turn=null, gone=0;
+  for(let i=1;i+1<path.length && !turn;i++){
+    gone+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
+    const dir=(from,step)=>{ let j=from; while(j+step>=0&&j+step<path.length){ j+=step; if(Math.hypot(path[j][0]-path[from][0],path[j][1]-path[from][1])>9) break; }
+      return step>0?Math.atan2(path[j][0]-path[from][0],path[j][1]-path[from][1]):Math.atan2(path[from][0]-path[j][0],path[from][1]-path[j][1]); };
+    let d=dir(i,1)-dir(i,-1); d=Math.atan2(Math.sin(d),Math.cos(d));
+    if(Math.abs(d)>.75 && gone>6) turn={m:gone, left:d>0};
+  }
+  // araba rotanın tersine bakıyorsa uyar
+  const h=Math.atan2(path[1][0]-path[0][0],path[1][1]-path[0][1]), wrong=Math.cos(h-state.a)<-.3 && Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])>4;
+  const near=turn&&turn.m<250;
+  navBox.innerHTML=(wrong?'⟲ <b>Geri dön</b>':near?`${turn.left?'⬅':'➡'} <b>${Math.round(turn.m/10)*10} m sonra ${turn.left?'sola':'sağa'}</b>`:'⬆ <b>Düz devam et</b>')+`<br>Altındağ merkez · ${total>=950?(total/1000).toFixed(1)+' km':Math.round(total/10)*10+' m'}`;
+  const soup=new Soup(), col=null;
+  for(let i=1,sum=0;i<path.length&&sum<220;i++){ const a=path[i-1], b=path[i], l=Math.hypot(b[0]-a[0],b[1]-a[1]); if(!l) continue; sum+=l;
+    const nx=-(b[1]-a[1])/l*.45, nz=(b[0]-a[0])/l*.45; soup.quad([a[0]-nx,.2,a[1]-nz],[a[0]+nx,.2,a[1]+nz],[b[0]+nx,.2,b[1]+nz],[b[0]-nx,.2,b[1]-nz],col); }
+  navLine.geometry.dispose(); navLine.geometry=soup.geo();
+}
+// Birlik'te, rota yönüne bakarak başla
+function startNav(){ const p=routeFrom(state.x,state.z); if(p){ state.a=Math.atan2(p[2][0]-p[1][0],p[2][1]-p[1][1]); rescue(); } }
+
+setMood(false); if(location.search.includes('gelistir')) devOpen(true); else { drive(true); startNav(); }
+window.SAHNE={nav,routeFrom,DEV,select,pick3d,straighten,fences,gardens,peds,walkPeds,signs:SIGNED,setMood,stream,head,night,car,lens,film,wetU,headMat,state,keys,input,drive,rescue,body,world,vehicle,physicsStep,readBody,cur,prev,carSegs,free3,counts:{pulledBack,skipped},camera,controls,view,placed,onRoad,renderer,buildings:M.buildings.length,mosques:mosques.length};
 document.getElementById('yukleniyor').remove();
 </script>
 </body>
